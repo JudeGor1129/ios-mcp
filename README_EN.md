@@ -72,10 +72,10 @@ Package name:
 ### Recommended checks after installation
 
 1. Restart `SpringBoard`
-2. Open the following URL in a browser:
+2. Open this URL on the iPhone itself (this build listens only on loopback and does not accept LAN connections):
 
 ```text
-http://DEVICE_IP:8090/health
+http://127.0.0.1:8090/health
 ```
 
 3. If you get the following response, the service is running correctly:
@@ -96,7 +96,7 @@ The settings page follows the device's preferred language: Simplified Chinese, T
 
 ## Security Notes
 
-- The MCP server has no built-in authentication — it is recommended to use it only on local networks
+- This RootHide loopback build binds only to `127.0.0.1`, so other LAN devices cannot connect. MCP clients and upload/download requests must originate on the same iPhone; `127.0.0.1` on another computer points back to that computer. The service has no built-in authentication, so authorize local clients carefully.
 - MCP protocol support defaults to `2025-11-25` and remains compatible with `2025-06-18` and `2025-03-26`; HTTP responses include `MCP-Protocol-Version`
 - When the device is locked or the screen is off, the server blocks interactive/mutating tools such as tap, swipe, text input, app launch, and shell commands; observation, screenshot, and wake/recovery tools remain allowed
 - The `run_command` tool can execute arbitrary shell commands — use with caution

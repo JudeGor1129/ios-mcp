@@ -100,7 +100,7 @@
 			<key>label</key>
 			<string>MCP 提示词片段</string>
 			<key>footerText</key>
-			<string>正在获取当前局域网地址...</string>
+			<string>本机回环地址：127.0.0.1</string>
 		</dict>
 		<dict>
 			<key>action</key>

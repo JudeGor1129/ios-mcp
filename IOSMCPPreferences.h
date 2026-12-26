@@ -1,7 +1,4 @@
 #import <Foundation/Foundation.h>
-#import <arpa/inet.h>
-#import <ifaddrs.h>
-#import <net/if.h>
 
 #define IOS_MCP_DEFAULT_PORT 8090
 #define IOS_MCP_MIN_PORT 1024
@@ -50,50 +47,19 @@ static inline uint16_t IOSMCPConfiguredPort(void) {
     return port;
 }
 
-static inline NSString *IOSMCPCurrentLANIPAddress(void) {
-    struct ifaddrs *interfaces = NULL;
-    NSString *preferredAddress = nil;
-    NSString *fallbackAddress = nil;
-
-    if (getifaddrs(&interfaces) == 0) {
-        for (struct ifaddrs *interface = interfaces; interface; interface = interface->ifa_next) {
-            if (!interface->ifa_addr || interface->ifa_addr->sa_family != AF_INET) continue;
-            if (!(interface->ifa_flags & IFF_UP) || (interface->ifa_flags & IFF_LOOPBACK)) continue;
-
-            char addressBuffer[INET_ADDRSTRLEN];
-            const struct sockaddr_in *socketAddress = (const struct sockaddr_in *)interface->ifa_addr;
-            if (!inet_ntop(AF_INET, &socketAddress->sin_addr, addressBuffer, sizeof(addressBuffer))) continue;
-
-            NSString *address = [NSString stringWithUTF8String:addressBuffer];
-            if (address.length == 0) continue;
-
-            NSString *interfaceName = interface->ifa_name ? [NSString stringWithUTF8String:interface->ifa_name] : @"";
-            if ([interfaceName isEqualToString:@"en0"]) {
-                preferredAddress = address;
-                break;
-            }
-
-            if (!fallbackAddress) {
-                fallbackAddress = address;
-            }
-        }
-    }
-
-    if (interfaces) {
-        freeifaddrs(interfaces);
-    }
-
-    return preferredAddress ?: fallbackAddress ?: @"127.0.0.1";
+static inline NSString *IOSMCPLoopbackAddress(void) {
+    // The service is loopback-only; never advertise a LAN-reachable address.
+    return @"127.0.0.1";
 }
 
 static inline NSString *IOSMCPServiceURLString(void) {
     return [NSString stringWithFormat:@"http://%@:%u/mcp",
-            IOSMCPCurrentLANIPAddress(),
+            IOSMCPLoopbackAddress(),
             (unsigned int)IOSMCPConfiguredPort()];
 }
 
 static inline NSString *IOSMCPHealthURLString(void) {
     return [NSString stringWithFormat:@"http://%@:%u/health",
-            IOSMCPCurrentLANIPAddress(),
+            IOSMCPLoopbackAddress(),
             (unsigned int)IOSMCPConfiguredPort()];
 }

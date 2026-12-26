@@ -4,8 +4,8 @@ Provides: com.witchan.iphone-mcp
 Conflicts: com.witchan.iphone-mcp
 Replaces: com.witchan.iphone-mcp
 Depends: mobilesubstrate, preferenceloader
-Version: 1.2.8
-Architecture: iphoneos-arm
+Version: 1.2.9+loopback.1
+Architecture: iphoneos-arm64e
 Description: MCP server for AI-driven iOS device control. Supports HID buttons, touch, screenshots, clipboard, app management, accessibility tree, and text input.
 Maintainer: witchan
 Author: witchan

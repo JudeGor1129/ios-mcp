@@ -1,0 +1,103 @@
+name: RootHide loopback DEB
+
+on:
+  push:
+    branches: [loopback-roothide]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 360
+    env:
+      THEOS: ${{ runner.temp }}/theos
+      THEOS_PACKAGE_SCHEME: roothide
+      FINALPACKAGE: "1"
+      DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Install tools
+        run: |
+          brew install cmake ninja ldid python@3.12 dpkg make actionlint
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix python@3.12)/bin" >> "$GITHUB_PATH"
+          actionlint .github/workflows/roothide-loopback.yml
+          xcodebuild -version
+      - name: Install pinned RootHide Theos
+        run: |
+          git clone https://github.com/roothide/theos.git "$THEOS"
+          git -C "$THEOS" checkout 1d4b7190cead5f9ae7130724b8d435f449af506f
+          git -C "$THEOS" submodule update --init --recursive
+          test -f "$THEOS/vendor/lib/iphone/roothide/libroothide.tbd"
+          command -v ldid
+      - name: Install iPhoneOS 16.5 SDK
+        run: |
+          mkdir -p "$THEOS/sdks"
+          curl -fL --retry 3 --max-time 300 https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz -o "$RUNNER_TEMP/sdk.tar.xz"
+          echo '5e0fd3f01266cce4ce012d4a99b38eb56578fca40d09edc81cd83dee958202fb  '"$RUNNER_TEMP/sdk.tar.xz" | shasum -a 256 -c -
+          tar -xJf "$RUNNER_TEMP/sdk.tar.xz" -C "$THEOS/sdks"
+      - name: Fetch pinned PaddleOCR inputs
+        run: |
+          python3 scripts/fetch_paddle_dependencies.py
+          python3 -m venv "$RUNNER_TEMP/paddle-venv"
+          "$RUNNER_TEMP/paddle-venv/bin/pip" install onnx==1.17.0 numpy==1.26.4 PyYAML==6.0.2 Pillow==11.1.0 protobuf==6.33.6
+          "$RUNNER_TEMP/paddle-venv/bin/python" scripts/prepare_paddleocr.py
+      - name: Build iOS ONNX Runtime and OpenCV
+        run: bash scripts/build_paddle_runtime.sh ios
+      - name: Install pinned static libzip
+        run: |
+          curl -fL --retry 3 --max-time 180 http://apt.thebigboss.org/repofiles/cydia/debs2.0/libzip_0.11.2.deb -o "$RUNNER_TEMP/libzip.deb"
+          echo '064415c8ae480f1a5028a508f4225e0c27e98b0bd17c0c503e12c1c4a71071ce  '"$RUNNER_TEMP/libzip.deb" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/libzip" "$THEOS/lib"
+          dpkg-deb -x "$RUNNER_TEMP/libzip.deb" "$RUNNER_TEMP/libzip"
+          cp "$RUNNER_TEMP/libzip/usr/local/lib/libzip.a" "$THEOS/lib/libzip.a"
+          lipo -info "$THEOS/lib/libzip.a"
+      - name: Verify loopback source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import plistlib
+          s=Path('MCPServer.m').read_text(); h=Path('IOSMCPPreferences.h').read_text(); c=Path('control').read_text()
+          assert 'addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);' in s and 'INADDR_ANY' not in s
+          assert s.count('http://127.0.0.1:<server-port>') == 5 and 'http://device-ip:<server-port>' not in s
+          assert 'Loopback-only build:' in s and 'return @"127.0.0.1";' in h
+          assert 'Version: 1.2.9+loopback.1' in c and 'Architecture: iphoneos-arm64e' in c
+          for f in ['prefs/Resources/Info.plist','prefs/Resources/Root.plist']: plistlib.loads(Path(f).read_bytes())
+          PY
+          git diff --check
+      - name: Build RootHide release DEB
+        run: printf '3\n1\n' | ./build.sh
+      - name: Audit and export DEB
+        id: audit
+        run: |
+          set -euo pipefail
+          deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$deb"
+          test "$(dpkg-deb -f "$deb" Package)" = com.witchan.ios-mcp
+          test "$(dpkg-deb -f "$deb" Version)" = '1.2.9+loopback.1'
+          test "$(dpkg-deb -f "$deb" Architecture)" = iphoneos-arm64e
+          mkdir -p "$RUNNER_TEMP/deb-root"
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/deb-root"
+          dylib="$(find "$RUNNER_TEMP/deb-root" -type f -name ios-mcp.dylib -print -quit)"
+          test -n "$dylib"
+          test -s "$dylib"
+          lipo -verify_arch arm64e "$dylib"
+          python3 - "$dylib" <<'PY'
+          import subprocess,sys
+          s=subprocess.check_output(['strings',sys.argv[1]],text=True,errors='replace')
+          assert '1.2.9+loopback.1' in s and '127.0.0.1:<server-port>' in s
+          assert 'device-ip:<server-port>' not in s
+          PY
+          echo "deb=$deb" >> "$GITHUB_OUTPUT"
+          shasum -a 256 "$deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-mcp-roothide-loopback-deb
+          path: ${{ steps.audit.outputs.deb }}
+          if-no-files-found: error
+          retention-days: 30
