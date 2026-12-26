@@ -24,21 +24,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install missing build tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
+      - name: Check runner tools
         run: |
-          brew list --versions make >/dev/null 2>&1 || brew install make
-          brew list --versions ldid >/dev/null 2>&1 || brew install ldid
-          brew list --versions dpkg >/dev/null 2>&1 || brew install dpkg
-          brew list --versions cmake >/dev/null 2>&1 || brew install cmake
-          brew list --versions ninja >/dev/null 2>&1 || brew install ninja
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           xcodebuild -version
           clang --version
           cmake --version
           ninja --version
           python3 --version
+          command -v dpkg-deb
+          command -v ldid
       - name: Install pinned RootHide Theos
         run: |
           git clone https://github.com/roothide/theos.git "$THEOS"
