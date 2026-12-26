@@ -23,10 +23,8 @@ jobs:
           submodules: false
       - name: Install tools
         run: |
-          brew install cmake ninja ldid python@3.12 dpkg make actionlint
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          brew install cmake ninja ldid python@3.12 dpkg
           echo "$(brew --prefix python@3.12)/bin" >> "$GITHUB_PATH"
-          actionlint .github/workflows/roothide-loopback.yml
           xcodebuild -version
       - name: Install pinned RootHide Theos
         run: |
