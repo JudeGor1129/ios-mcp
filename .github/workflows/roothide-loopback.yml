@@ -24,8 +24,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check runner tools
+      - name: Install missing packaging tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
+          brew install dpkg ldid
           xcodebuild -version
           clang --version
           cmake --version
