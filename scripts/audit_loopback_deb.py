@@ -23,6 +23,16 @@ def unpack(raw):
     if raw.startswith(b'\x28\xb5\x2f\xfd'):
         import zstandard
         return zstandard.ZstdDecompressor().decompress(raw)
+    if len(raw) >= 13 and raw[0] < 225:
+        prop = raw[0]
+        lc = prop % 9
+        prop //= 9
+        lp = prop % 5
+        pb = prop // 5
+        dictionary = int.from_bytes(raw[1:5], 'little')
+        return lzma.decompress(raw[13:], format=lzma.FORMAT_RAW,
+            filters=[{'id': lzma.FILTER_LZMA1, 'dict_size': dictionary,
+                      'lc': lc, 'lp': lp, 'pb': pb}])
     return raw
 
 def tar_file(raw, wanted):
