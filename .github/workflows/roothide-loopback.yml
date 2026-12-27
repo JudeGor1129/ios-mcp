@@ -37,7 +37,8 @@ jobs:
       - name: Install pinned RootHide Theos
         run: |
           git clone https://github.com/roothide/theos.git "$THEOS"
-          git -C "$THEOS" checkout 1d4b7190cead5f9ae7130724b8d435f449af506f
+          git -C "$THEOS" fetch origin 1d4b7190cead5f9ae7130724b8d435f449af506f
+          git -C "$THEOS" checkout --detach FETCH_HEAD
           git -C "$THEOS" submodule update --init --recursive
           test -f "$THEOS/vendor/lib/iphone/roothide/libroothide.tbd"
           command -v ldid
