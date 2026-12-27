@@ -33,7 +33,7 @@ jobs:
           cmake --version
           ninja --version
           python3 --version
-          command -v ldid
+          test -x "$RUNNER_TEMP/ldid"
       - name: Install pinned RootHide Theos
         run: |
           git clone https://github.com/roothide/theos.git "$THEOS"
