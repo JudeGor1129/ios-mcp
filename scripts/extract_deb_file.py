@@ -4,6 +4,11 @@ import gzip, lzma, pathlib, sys, tarfile, tempfile
 
 def unpack(raw):
     if raw.startswith(b'\xfd7zXZ\x00'): return lzma.decompress(raw)
+    if len(raw) >= 13 and raw[0] < 225:
+        prop=raw[0]; lc=prop%9; prop//=9; lp=prop%5; pb=prop//5
+        dictionary=int.from_bytes(raw[1:5],'little')
+        return lzma.decompress(raw[13:],format=lzma.FORMAT_RAW,
+            filters=[{'id':lzma.FILTER_LZMA1,'dict_size':dictionary,'lc':lc,'lp':lp,'pb':pb}])
     if raw.startswith(b'\x1f\x8b'): return gzip.decompress(raw)
     if raw.startswith(b'BZh'):
         import bz2
