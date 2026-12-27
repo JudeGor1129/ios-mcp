@@ -24,20 +24,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install missing packaging tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
+      - name: Install pinned ldid
         run: |
-          brew install dpkg || brew upgrade dpkg || true
-          brew install ldid || brew upgrade ldid || true
-          brew link --overwrite dpkg ldid || true
+          curl -fL --retry 3 --max-time 120 https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64 -o "$RUNNER_TEMP/ldid"
+          echo 'd15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6  '"$RUNNER_TEMP/ldid" | shasum -a 256 -c -
+          chmod 755 "$RUNNER_TEMP/ldid"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           xcodebuild -version
           clang --version
           cmake --version
           ninja --version
           python3 --version
-          command -v dpkg-deb
-          command -v ldid
+          ldid -h >/dev/null 2>&1 || test $? -eq 1
       - name: Install pinned RootHide Theos
         run: |
           git clone https://github.com/roothide/theos.git "$THEOS"
@@ -63,9 +61,8 @@ jobs:
         run: |
           curl -fL --retry 3 --max-time 180 http://apt.thebigboss.org/repofiles/cydia/debs2.0/libzip_0.11.2.deb -o "$RUNNER_TEMP/libzip.deb"
           echo '064415c8ae480f1a5028a508f4225e0c27e98b0bd17c0c503e12c1c4a71071ce  '"$RUNNER_TEMP/libzip.deb" | shasum -a 256 -c -
-          mkdir -p "$RUNNER_TEMP/libzip" "$THEOS/lib"
-          dpkg-deb -x "$RUNNER_TEMP/libzip.deb" "$RUNNER_TEMP/libzip"
-          cp "$RUNNER_TEMP/libzip/usr/local/lib/libzip.a" "$THEOS/lib/libzip.a"
+          mkdir -p "$THEOS/lib"
+          python3 scripts/extract_deb_file.py "$RUNNER_TEMP/libzip.deb" libzip.a "$THEOS/lib/libzip.a"
           lipo -info "$THEOS/lib/libzip.a"
       - name: Verify loopback source
         run: |
@@ -88,21 +85,7 @@ jobs:
           set -euo pipefail
           deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
           test -n "$deb"
-          test "$(dpkg-deb -f "$deb" Package)" = com.witchan.ios-mcp
-          test "$(dpkg-deb -f "$deb" Version)" = '1.2.9+loopback.1'
-          test "$(dpkg-deb -f "$deb" Architecture)" = iphoneos-arm64e
-          mkdir -p "$RUNNER_TEMP/deb-root"
-          dpkg-deb -x "$deb" "$RUNNER_TEMP/deb-root"
-          dylib="$(find "$RUNNER_TEMP/deb-root" -type f -name ios-mcp.dylib -print -quit)"
-          test -n "$dylib"
-          test -s "$dylib"
-          lipo -verify_arch arm64e "$dylib"
-          python3 - "$dylib" <<'PY'
-          import subprocess,sys
-          s=subprocess.check_output(['strings',sys.argv[1]],text=True,errors='replace')
-          assert '1.2.9+loopback.1' in s and '127.0.0.1:<server-port>' in s
-          assert 'device-ip:<server-port>' not in s
-          PY
+          python3 scripts/audit_loopback_deb.py "$deb"
           echo "deb=$deb" >> "$GITHUB_OUTPUT"
           shasum -a 256 "$deb"
       - uses: actions/upload-artifact@v4
