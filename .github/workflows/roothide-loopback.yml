@@ -1,8 +1,6 @@
 name: RootHide loopback DEB
 
 on:
-  push:
-    branches: [loopback-roothide]
   workflow_dispatch:
 
 permissions:
@@ -74,11 +72,12 @@ jobs:
           assert s.count('http://127.0.0.1:<server-port>') == 5 and 'http://device-ip:<server-port>' not in s
           assert 'Loopback-only build:' in s and 'return @"127.0.0.1";' in h
           assert 'Version: 1.2.9+loopback.1' in c and 'Architecture: iphoneos-arm64e' in c
+          assert 'roothide (>= 0.1.0)' in c
           for f in ['prefs/Resources/Info.plist','prefs/Resources/Root.plist']: plistlib.loads(Path(f).read_bytes())
           PY
           git diff --check
       - name: Build RootHide release DEB
-        run: printf '3\n1\n' | ./build.sh
+        run: printf '3\n1\n' | zsh build.sh
       - name: Audit and export DEB
         id: audit
         run: |
