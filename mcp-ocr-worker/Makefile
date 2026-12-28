@@ -7,7 +7,7 @@ TOOL_NAME = mcp-ocr-worker
 PADDLE_DEPS = ../third_party/paddleocr/runtime/ios
 mcp-ocr-worker_FILES = main.mm PaddleOCR.mm ../third_party/paddleocr/clipper/clipper.cpp
 mcp-ocr-worker_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -I$(PADDLE_DEPS)/include -I$(PADDLE_DEPS)/opencv/include/opencv4
-mcp-ocr-worker_CCFLAGS = -std=c++17 -fexceptions -fcxx-exceptions
+mcp-ocr-worker_CCFLAGS = -std=c++17 -fexceptions -fcxx-exceptions -Wno-nontrivial-memaccess
 mcp-ocr-worker_FRAMEWORKS = Foundation CoreGraphics ImageIO
 mcp-ocr-worker_LIBRARIES = z
 # Use ORT's combined static framework archive. A separately signed ORT dylib can
