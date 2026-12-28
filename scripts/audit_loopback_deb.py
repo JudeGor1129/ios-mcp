@@ -58,7 +58,7 @@ def main(path):
     with tempfile.NamedTemporaryFile(suffix='.dylib') as f:
         f.write(payload); f.flush()
         info = subprocess.check_output(['lipo','-info',f.name], text=True)
-        subprocess.check_call(['lipo','-verify_arch','arm64e',f.name])
+        subprocess.check_call(['lipo', f.name, '-verify_arch', 'arm64e'])
         s = subprocess.check_output(['strings',f.name], text=True, errors='replace')
         assert '1.2.9+loopback.1' in s and '127.0.0.1:<server-port>' in s
         assert 'device-ip:<server-port>' not in s
